@@ -1,0 +1,383 @@
+{% extends 'base.html' %}
+
+{% block title %}Documents - Application Collaborative{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <div class="mb-8 flex items-center justify-between">
+        <div>
+            <h1 class="text-3xl font-bold text-gray-900">Documents</h1>
+            <p class="mt-2 text-gray-600">Gérez vos documents et formulaires</p>
+        </div>
+        
+        <button onclick="createNewDocument()" class="inline-flex items-center px-4 py-2 bg-blue-600 text-white font-medium rounded-lg hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all transform hover:scale-105">
+            <i class="fas fa-plus mr-2"></i>
+            Nouveau document
+        </button>
+    </div>
+    
+    <!-- Filters -->
+    <div class="mb-6 bg-white p-4 rounded-lg shadow-sm border border-gray-200">
+        <div class="flex flex-wrap items-center gap-4">
+            <div>
+                <label class="text-sm font-medium text-gray-700">Type:</label>
+                <select id="typeFilter" class="ml-2 border-gray-300 rounded-md text-sm focus:ring-blue-500 focus:border-blue-500">
+                    <option value="">Tous</option>
+                    <option value="excel">Excel</option>
+                    <option value="word">Word</option>
+                    <option value="pdf">PDF</option>
+                </select>
+            </div>
+            
+            <div>
+                <label class="text-sm font-medium text-gray-700">Statut:</label>
+                <select id="statusFilter" class="ml-2 border-gray-300 rounded-md text-sm focus:ring-blue-500 focus:border-blue-500">
+                    <option value="">Tous</option>
+                    <option value="draft">Brouillon</option>
+                    <option value="sent">Envoyé</option>
+                    <option value="validated">Validé</option>
+                    <option value="rejected">Rejeté</option>
+                </select>
+            </div>
+            
+            <div class="flex-1">
+                <input type="text" id="searchInput" placeholder="Rechercher dans les documents..." 
+                       class="w-full max-w-md border-gray-300 rounded-md text-sm focus:ring-blue-500 focus:border-blue-500">
+            </div>
+        </div>
+    </div>
+    
+    <!-- Documents Grid -->
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" id="documentsGrid">
+        {% for doc in documents %}
+            <div class="bg-white rounded-lg shadow-sm border border-gray-200 hover:shadow-md transition-shadow document-card" 
+                 data-type="{{ doc.document_type }}" data-status="{{ doc.status }}" data-title="{{ doc.title|lower }}">
+                
+                <div class="p-6">
+                    <div class="flex items-center justify-between mb-4">
+                        <div class="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center">
+                            {% if doc.document_type == 'excel' %}
+                                <i class="fas fa-file-excel text-green-600 text-xl"></i>
+                            {% elif doc.document_type == 'word' %}
+                                <i class="fas fa-file-word text-blue-600 text-xl"></i>
+                            {% elif doc.document_type == 'pdf' %}
+                                <i class="fas fa-file-pdf text-red-600 text-xl"></i>
+                            {% else %}
+                                <i class="fas fa-file text-gray-600 text-xl"></i>
+                            {% endif %}
+                        </div>
+                        
+                        <div class="flex items-center space-x-2">
+                            <span class="px-2 py-1 text-xs rounded-full font-medium
+                                {% if doc.status == 'draft' %}bg-gray-100 text-gray-800
+                                {% elif doc.status == 'sent' %}bg-blue-100 text-blue-800
+                                {% elif doc.status == 'validated' %}bg-green-100 text-green-800
+                                {% elif doc.status == 'rejected' %}bg-red-100 text-red-800
+                                {% endif %}">
+                                {{ doc.get_status_display }}
+                            </span>
+                            
+                            <div class="relative" x-data="{ open: false }">
+                                <button @click="open = !open" class="p-1 text-gray-500 hover:text-gray-700">
+                                    <i class="fas fa-ellipsis-v"></i>
+                                </button>
+                                <div x-show="open" @click.away="open = false" x-transition 
+                                     class="absolute right-0 mt-2 w-48 bg-white rounded-md shadow-lg py-1 z-10">
+                                    <a href="#" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">
+                                        <i class="fas fa-eye mr-2"></i>Voir
+                                    </a>
+                                    {% if doc.author == user or user.is_admin %}
+                                        <a href="#" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">
+                                            <i class="fas fa-edit mr-2"></i>Modifier
+                                        </a>
+                                        {% if doc.status == 'draft' %}
+                                            <button onclick="sendDocument({{ doc.id }})" class="w-full text-left px-4 py-2 text-sm text-blue-600 hover:bg-blue-50">
+                                                <i class="fas fa-paper-plane mr-2"></i>Envoyer
+                                            </button>
+                                        {% endif %}
+                                    {% endif %}
+                                    <a href="/api/documents/{{ doc.id }}/pdf/" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">
+                                        <i class="fas fa-download mr-2"></i>PDF
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <h3 class="text-lg font-semibold text-gray-900 mb-2">{{ doc.title }}</h3>
+                    <p class="text-gray-600 text-sm mb-4 line-clamp-2">{{ doc.description|default:"Aucune description" }}</p>
+                    
+                    <div class="space-y-2 text-sm text-gray-500">
+                        <div class="flex items-center">
+                            <i class="fas fa-user w-4"></i>
+                            <span class="ml-2">{{ doc.author.get_full_name }}</span>
+                        </div>
+                        <div class="flex items-center">
+                            <i class="fas fa-building w-4"></i>
+                            <span class="ml-2">{{ doc.department.name|default:"Aucun département" }}</span>
+                        </div>
+                        <div class="flex items-center">
+                            <i class="fas fa-calendar w-4"></i>
+                            <span class="ml-2">{{ doc.created_at|date:"d/m/Y H:i" }}</span>
+                        </div>
+                        {% if doc.recipient %}
+                            <div class="flex items-center">
+                                <i class="fas fa-paper-plane w-4"></i>
+                                <span class="ml-2">Envoyé à {{ doc.recipient.get_full_name }}</span>
+                            </div>
+                        {% endif %}
+                    </div>
+                </div>
+                
+                <div class="px-6 py-3 bg-gray-50 border-t border-gray-200 flex items-center justify-between">
+                    <span class="text-xs text-gray-500">
+                        {{ doc.get_document_type_display }}
+                    </span>
+                    
+                    <div class="flex space-x-2">
+                        <button class="text-blue-600 hover:text-blue-700 text-sm font-medium">
+                            Ouvrir
+                        </button>
+                        {% if doc.status == 'draft' and doc.author == user %}
+                            <button onclick="sendDocument({{ doc.id }})" class="text-green-600 hover:text-green-700 text-sm font-medium">
+                                Envoyer
+                            </button>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        {% empty %}
+            <div class="col-span-full">
+                <div class="text-center py-12">
+                    <i class="fas fa-file-alt text-gray-300 text-6xl mb-4"></i>
+                    <h3 class="text-lg font-medium text-gray-900 mb-2">Aucun document</h3>
+                    <p class="text-gray-600 mb-4">Commencez par créer votre premier document.</p>
+                    <button onclick="createNewDocument()" class="inline-flex items-center px-4 py-2 bg-blue-600 text-white font-medium rounded-lg hover:bg-blue-700 transition-colors">
+                        <i class="fas fa-plus mr-2"></i>
+                        Créer un document
+                    </button>
+                </div>
+            </div>
+        {% endfor %}
+    </div>
+</div>
+
+<!-- Modal pour créer un document -->
+<div id="createDocumentModal" class="fixed inset-0 bg-gray-600 bg-opacity-50 hidden z-50">
+    <div class="flex items-center justify-center min-h-screen p-4">
+        <div class="bg-white rounded-lg shadow-xl max-w-lg w-full p-6">
+            <div class="mb-4">
+                <h3 class="text-lg font-semibold text-gray-900">Créer un nouveau document</h3>
+                <p class="text-sm text-gray-600">Créez un formulaire personnalisé pour votre département</p>
+            </div>
+            
+            <form id="createDocumentForm">
+                <div class="space-y-4">
+                    <div>
+                        <label for="doc_title" class="block text-sm font-medium text-gray-700">Titre *</label>
+                        <input type="text" id="doc_title" required 
+                               placeholder="Ex: Rapport mensuel, Demande de congé..."
+                               class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500">
+                    </div>
+                    
+                    <div>
+                        <label for="doc_type" class="block text-sm font-medium text-gray-700">Type de document</label>
+                        <select id="doc_type" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500">
+                            <option value="excel">Formulaire Excel</option>
+                            <option value="word">Document Word</option>
+                            <option value="pdf">Document PDF</option>
+                            <option value="other">Autre</option>
+                        </select>
+                    </div>
+                    
+                    <div>
+                        <label for="doc_description" class="block text-sm font-medium text-gray-700">Description</label>
+                        <textarea id="doc_description" rows="3" 
+                                placeholder="Décrivez brièvement le contenu du document..."
+                                class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500"></textarea>
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700">Options</label>
+                        <div class="mt-2 space-y-2">
+                            <label class="flex items-center">
+                                <input type="checkbox" id="auto_send_admin" class="h-4 w-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500">
+                                <span class="ml-2 text-sm text-gray-700">Envoyer automatiquement à l'administrateur</span>
+                            </label>
+                            <label class="flex items-center">
+                                <input type="checkbox" id="allow_comments" class="h-4 w-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500" checked>
+                                <span class="ml-2 text-sm text-gray-700">Autoriser les commentaires</span>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="mt-6 flex space-x-3">
+                    <button type="button" onclick="closeCreateDocumentModal()" 
+                            class="flex-1 bg-gray-300 text-gray-700 px-4 py-2 rounded-md hover:bg-gray-400 transition-colors">
+                        Annuler
+                    </button>
+                    <button type="submit" 
+                            class="flex-1 bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700 transition-colors">
+                        <i class="fas fa-plus mr-2"></i>
+                        Créer le document
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal pour envoyer un document -->
+<div id="sendDocumentModal" class="fixed inset-0 bg-gray-600 bg-opacity-50 hidden z-50">
+    <div class="flex items-center justify-center min-h-screen p-4">
+        <div class="bg-white rounded-lg shadow-xl max-w-md w-full p-6">
+            <div class="mb-4">
+                <h3 class="text-lg font-semibold text-gray-900">Envoyer le document</h3>
+            </div>
+            
+            <form id="sendDocumentForm">
+                <div class="mb-4">
+                    <label for="recipient_select" class="block text-sm font-medium text-gray-700">Destinataire</label>
+                    <select id="recipient_select" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500">
+                        <option value="">Choisir un destinataire...</option>
+                        <option value="admin">Administrateur</option>
+                        <!-- Options will be populated via JavaScript -->
+                    </select>
+                </div>
+                
+                <div class="flex space-x-3">
+                    <button type="button" onclick="closeSendDocumentModal()" 
+                            class="flex-1 bg-gray-300 text-gray-700 px-4 py-2 rounded-md hover:bg-gray-400 transition-colors">
+                        Annuler
+                    </button>
+                    <button type="submit" 
+                            class="flex-1 bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700 transition-colors">
+                        <i class="fas fa-paper-plane mr-2"></i>
+                        Envoyer
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let currentDocumentId = null;
+
+// Filtres et recherche
+document.getElementById('typeFilter').addEventListener('change', filterDocuments);
+document.getElementById('statusFilter').addEventListener('change', filterDocuments);
+document.getElementById('searchInput').addEventListener('input', filterDocuments);
+
+function filterDocuments() {
+    const typeFilter = document.getElementById('typeFilter').value;
+    const statusFilter = document.getElementById('statusFilter').value;
+    const searchTerm = document.getElementById('searchInput').value.toLowerCase();
+    
+    const cards = document.querySelectorAll('.document-card');
+    
+    cards.forEach(card => {
+        const cardType = card.getAttribute('data-type');
+        const cardStatus = card.getAttribute('data-status');
+        const cardTitle = card.getAttribute('data-title');
+        
+        const matchesType = !typeFilter || cardType === typeFilter;
+        const matchesStatus = !statusFilter || cardStatus === statusFilter;
+        const matchesSearch = !searchTerm || cardTitle.includes(searchTerm);
+        
+        if (matchesType && matchesStatus && matchesSearch) {
+            card.style.display = 'block';
+        } else {
+            card.style.display = 'none';
+        }
+    });
+}
+
+function createNewDocument() {
+    document.getElementById('createDocumentModal').classList.remove('hidden');
+}
+
+function closeCreateDocumentModal() {
+    document.getElementById('createDocumentModal').classList.add('hidden');
+    document.getElementById('createDocumentForm').reset();
+}
+
+function sendDocument(documentId) {
+    currentDocumentId = documentId;
+    document.getElementById('sendDocumentModal').classList.remove('hidden');
+}
+
+function closeSendDocumentModal() {
+    document.getElementById('sendDocumentModal').classList.add('hidden');
+    currentDocumentId = null;
+}
+
+document.getElementById('createDocumentForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+    
+    const formData = {
+        title: document.getElementById('doc_title').value,
+        document_type: document.getElementById('doc_type').value,
+        description: document.getElementById('doc_description').value
+    };
+    
+    fetch('/api/create-document/', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
+        },
+        body: JSON.stringify(formData)
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            closeCreateDocumentModal();
+            location.reload();
+        } else {
+            alert('Erreur: ' + data.error);
+        }
+    })
+    .catch(error => {
+        console.error('Erreur:', error);
+        alert('Une erreur est survenue');
+    });
+});
+
+document.getElementById('sendDocumentForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+    
+    if (!currentDocumentId) return;
+    
+    const recipientId = document.getElementById('recipient_select').value;
+    
+    fetch(`/api/documents/${currentDocumentId}/send/`, {
+        method: 'PUT',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
+        },
+        body: JSON.stringify({
+            recipient_id: recipientId || null
+        })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.message) {
+            alert(data.message);
+            closeSendDocumentModal();
+            location.reload();
+        } else {
+            alert('Erreur lors de l\'envoi');
+        }
+    })
+    .catch(error => {
+        console.error('Erreur:', error);
+        alert('Une erreur est survenue');
+    });
+});
+</script>
+{% endblock %}

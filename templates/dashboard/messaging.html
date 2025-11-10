@@ -1,0 +1,396 @@
+{% extends 'base.html' %}
+
+{% block title %}Messagerie - Application Collaborative{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <div class="mb-8">
+        <h1 class="text-3xl font-bold text-gray-900">Messagerie</h1>
+        <p class="mt-2 text-gray-600">Communiquez avec vos collègues et départements</p>
+    </div>
+    
+    <div class="grid grid-cols-1 lg:grid-cols-4 gap-6 h-96">
+        <!-- Liste des conversations -->
+        <div class="lg:col-span-1 bg-white rounded-lg shadow-sm border border-gray-200">
+            <div class="px-4 py-4 border-b border-gray-200 flex items-center justify-between">
+                <h2 class="text-lg font-semibold text-gray-900">Conversations</h2>
+                <button onclick="showNewConversationModal()" class="text-blue-600 hover:text-blue-700">
+                    <i class="fas fa-plus"></i>
+                </button>
+            </div>
+            
+            <div class="overflow-y-auto h-80">
+                {% for conversation in conversations %}
+                    <div class="conversation-item px-4 py-3 border-b border-gray-100 hover:bg-gray-50 cursor-pointer transition-colors"
+                         onclick="selectConversation({{ conversation.id }})"
+                         data-conversation-id="{{ conversation.id }}">
+                        
+                        <div class="flex items-center justify-between">
+                            <div class="flex-1 min-w-0">
+                                <div class="flex items-center">
+                                    <div class="w-8 h-8 bg-blue-100 rounded-full flex items-center justify-center mr-3">
+                                        {% if conversation.conversation_type == 'admin' %}
+                                            <i class="fas fa-crown text-blue-600 text-sm"></i>
+                                        {% elif conversation.conversation_type == 'department' %}
+                                            <i class="fas fa-building text-green-600 text-sm"></i>
+                                        {% else %}
+                                            <i class="fas fa-user text-gray-600 text-sm"></i>
+                                        {% endif %}
+                                    </div>
+                                    
+                                    <div class="flex-1 min-w-0">
+                                        <h3 class="text-sm font-medium text-gray-900 truncate">
+                                            {% if conversation.title %}
+                                                {{ conversation.title }}
+                                            {% elif conversation.conversation_type == 'admin' %}
+                                                Administration
+                                            {% elif conversation.department %}
+                                                {{ conversation.department.name }}
+                                            {% else %}
+                                                Conversation
+                                            {% endif %}
+                                        </h3>
+                                        
+                                        <p class="text-xs text-gray-500 truncate">
+                                            {% if conversation.messages.last %}
+                                                {{ conversation.messages.last.content|truncatechars:30 }}
+                                            {% else %}
+                                                Nouvelle conversation
+                                            {% endif %}
+                                        </p>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            {% if conversation.messages.count > 0 %}
+                                <div class="flex flex-col items-end">
+                                    <span class="text-xs text-gray-400">
+                                        {{ conversation.updated_at|date:"H:i" }}
+                                    </span>
+                                    <!-- Badge pour messages non lus -->
+                                    <div class="w-4 h-4 bg-blue-600 rounded-full text-xs text-white flex items-center justify-center mt-1" style="display: none;">
+                                        2
+                                    </div>
+                                </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                {% empty %}
+                    <div class="text-center py-8 text-gray-500">
+                        <i class="fas fa-comments text-gray-300 text-3xl mb-3"></i>
+                        <p class="text-sm">Aucune conversation</p>
+                        <button onclick="showNewConversationModal()" class="mt-2 text-blue-600 hover:text-blue-700 text-sm font-medium">
+                            Créer une conversation
+                        </button>
+                    </div>
+                {% endfor %}
+            </div>
+        </div>
+        
+        <!-- Zone de chat -->
+        <div class="lg:col-span-3 bg-white rounded-lg shadow-sm border border-gray-200 flex flex-col">
+            <div id="chatHeader" class="px-6 py-4 border-b border-gray-200 hidden">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center">
+                        <div class="w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center mr-4">
+                            <i id="chatIcon" class="fas fa-user text-blue-600"></i>
+                        </div>
+                        <div>
+                            <h3 id="chatTitle" class="text-lg font-semibold text-gray-900"></h3>
+                            <p id="chatSubtitle" class="text-sm text-gray-500"></p>
+                        </div>
+                    </div>
+                    
+                    <div class="flex items-center space-x-2">
+                        <span class="text-xs text-gray-400">En ligne</span>
+                        <div class="w-2 h-2 bg-green-500 rounded-full"></div>
+                    </div>
+                </div>
+            </div>
+            
+            <div id="messagesContainer" class="flex-1 overflow-y-auto p-4 space-y-4">
+                <div id="selectConversationMessage" class="flex items-center justify-center h-full text-gray-500">
+                    <div class="text-center">
+                        <i class="fas fa-comments text-gray-300 text-6xl mb-4"></i>
+                        <h3 class="text-lg font-medium text-gray-900 mb-2">Sélectionnez une conversation</h3>
+                        <p class="text-gray-600">Choisissez une conversation pour commencer à discuter</p>
+                    </div>
+                </div>
+                
+                <div id="messagesArea" class="hidden">
+                    <!-- Messages will be loaded here -->
+                </div>
+            </div>
+            
+            <div id="messageInput" class="px-4 py-4 border-t border-gray-200 hidden">
+                <form id="messageForm" class="flex space-x-4">
+                    <div class="flex-1">
+                        <input type="text" id="messageText" placeholder="Tapez votre message..." 
+                               class="w-full border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500">
+                    </div>
+                    
+                    <button type="button" class="text-gray-400 hover:text-gray-600">
+                        <i class="fas fa-paperclip"></i>
+                    </button>
+                    
+                    <button type="submit" class="bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700 transition-colors">
+                        <i class="fas fa-paper-plane"></i>
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal nouvelle conversation -->
+<div id="newConversationModal" class="fixed inset-0 bg-gray-600 bg-opacity-50 hidden z-50">
+    <div class="flex items-center justify-center min-h-screen p-4">
+        <div class="bg-white rounded-lg shadow-xl max-w-md w-full p-6">
+            <div class="mb-4">
+                <h3 class="text-lg font-semibold text-gray-900">Nouvelle conversation</h3>
+            </div>
+            
+            <form id="newConversationForm">
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700">Type de conversation</label>
+                        <select id="conversationType" class="mt-1 block w-full border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500">
+                            <option value="direct">Conversation directe</option>
+                            <option value="department">Département</option>
+                            <option value="admin">Administrateur</option>
+                        </select>
+                    </div>
+                    
+                    <div id="participantsDiv">
+                        <label class="block text-sm font-medium text-gray-700">Participants</label>
+                        <select id="participants" multiple class="mt-1 block w-full border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500">
+                            <!-- Options populated via JavaScript -->
+                        </select>
+                    </div>
+                    
+                    <div>
+                        <label for="conversationTitle" class="block text-sm font-medium text-gray-700">Titre (optionnel)</label>
+                        <input type="text" id="conversationTitle" 
+                               class="mt-1 block w-full border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500">
+                    </div>
+                </div>
+                
+                <div class="mt-6 flex space-x-3">
+                    <button type="button" onclick="closeNewConversationModal()" 
+                            class="flex-1 bg-gray-300 text-gray-700 px-4 py-2 rounded-md hover:bg-gray-400 transition-colors">
+                        Annuler
+                    </button>
+                    <button type="submit" 
+                            class="flex-1 bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700 transition-colors">
+                        Créer
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let currentConversationId = null;
+let socket = null;
+
+function selectConversation(conversationId) {
+    currentConversationId = conversationId;
+    
+    // Mettre à jour l'interface
+    document.getElementById('selectConversationMessage').style.display = 'none';
+    document.getElementById('chatHeader').classList.remove('hidden');
+    document.getElementById('messageInput').classList.remove('hidden');
+    document.getElementById('messagesArea').classList.remove('hidden');
+    
+    // Sélectionner la conversation dans la liste
+    document.querySelectorAll('.conversation-item').forEach(item => {
+        item.classList.remove('bg-blue-50', 'border-l-4', 'border-blue-500');
+    });
+    
+    const selectedItem = document.querySelector(`[data-conversation-id="${conversationId}"]`);
+    if (selectedItem) {
+        selectedItem.classList.add('bg-blue-50', 'border-l-4', 'border-blue-500');
+    }
+    
+    // Charger les messages
+    loadMessages(conversationId);
+    
+    // Connecter WebSocket
+    connectWebSocket(conversationId);
+}
+
+function loadMessages(conversationId) {
+    fetch(`/api/messaging/conversations/${conversationId}/messages/`)
+        .then(response => response.json())
+        .then(data => {
+            const messagesArea = document.getElementById('messagesArea');
+            messagesArea.innerHTML = '';
+            
+            data.results.forEach(message => {
+                addMessageToChat(message);
+            });
+            
+            // Scroll vers le bas
+            messagesArea.scrollTop = messagesArea.scrollHeight;
+        })
+        .catch(error => {
+            console.error('Erreur chargement messages:', error);
+        });
+}
+
+function addMessageToChat(message) {
+    const messagesArea = document.getElementById('messagesArea');
+    const isOwnMessage = message.sender.id === window.APP_CONFIG.USER_ID;
+    
+    const messageDiv = document.createElement('div');
+    messageDiv.className = `flex ${isOwnMessage ? 'justify-end' : 'justify-start'} mb-4`;
+    
+    messageDiv.innerHTML = `
+        <div class="max-w-xs lg:max-w-md ${isOwnMessage ? 'order-2' : ''}">
+            <div class="${isOwnMessage ? 'bg-blue-600 text-white' : 'bg-gray-200 text-gray-900'} rounded-lg px-4 py-2">
+                ${!isOwnMessage ? `<p class="text-xs text-gray-600 mb-1">${message.sender.first_name} ${message.sender.last_name}</p>` : ''}
+                <p class="text-sm">${message.content}</p>
+                <p class="text-xs ${isOwnMessage ? 'text-blue-100' : 'text-gray-500'} mt-1">
+                    ${new Date(message.created_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}
+                </p>
+            </div>
+        </div>
+    `;
+    
+    messagesArea.appendChild(messageDiv);
+    messagesArea.scrollTop = messagesArea.scrollHeight;
+}
+
+function connectWebSocket(conversationId) {
+    // Fermer la connexion existante si elle existe
+    if (socket) {
+        socket.close();
+    }
+    
+    socket = new WebSocket(`ws://localhost:8000/ws/chat/${conversationId}/`);
+    
+    socket.onmessage = function(event) {
+        const data = JSON.parse(event.data);
+        addMessageToChat(data.message);
+    };
+    
+    socket.onerror = function(error) {
+        console.error('Erreur WebSocket:', error);
+    };
+}
+
+function sendMessage(content) {
+    if (!currentConversationId || !content.trim()) return;
+    
+    if (socket && socket.readyState === WebSocket.OPEN) {
+        socket.send(JSON.stringify({
+            'message': content
+        }));
+    } else {
+        // Fallback API si WebSocket non disponible
+        fetch(`/api/messaging/conversations/${currentConversationId}/messages/`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
+            },
+            body: JSON.stringify({
+                content: content
+            })
+        })
+        .then(response => response.json())
+        .then(data => {
+            addMessageToChat(data);
+        })
+        .catch(error => {
+            console.error('Erreur envoi message:', error);
+        });
+    }
+}
+
+// Event listeners
+document.getElementById('messageForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+    
+    const messageInput = document.getElementById('messageText');
+    const content = messageInput.value.trim();
+    
+    if (content) {
+        sendMessage(content);
+        messageInput.value = '';
+    }
+});
+
+function showNewConversationModal() {
+    document.getElementById('newConversationModal').classList.remove('hidden');
+    
+    // Charger les utilisateurs pour les participants
+    loadUsers();
+}
+
+function closeNewConversationModal() {
+    document.getElementById('newConversationModal').classList.add('hidden');
+}
+
+function loadUsers() {
+    fetch('/api/auth/users/')
+        .then(response => response.json())
+        .then(users => {
+            const select = document.getElementById('participants');
+            select.innerHTML = '';
+            
+            users.forEach(user => {
+                const option = document.createElement('option');
+                option.value = user.id;
+                option.textContent = `${user.first_name} ${user.last_name} (${user.username})`;
+                select.appendChild(option);
+            });
+        })
+        .catch(error => {
+            console.error('Erreur chargement utilisateurs:', error);
+        });
+}
+
+document.getElementById('newConversationForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+    
+    const formData = {
+        type: document.getElementById('conversationType').value,
+        participants: Array.from(document.getElementById('participants').selectedOptions).map(option => option.value),
+        title: document.getElementById('conversationTitle').value
+    };
+    
+    fetch('/api/messaging/conversations/create/', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
+        },
+        body: JSON.stringify(formData)
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.conversation) {
+            closeNewConversationModal();
+            location.reload(); // Recharger pour voir la nouvelle conversation
+        } else {
+            alert('Erreur lors de la création de la conversation');
+        }
+    })
+    .catch(error => {
+        console.error('Erreur création conversation:', error);
+        alert('Une erreur est survenue');
+    });
+});
+
+// Nettoyage WebSocket à la fermeture de la page
+window.addEventListener('beforeunload', function() {
+    if (socket) {
+        socket.close();
+    }
+});
+</script>
+{% endblock %}

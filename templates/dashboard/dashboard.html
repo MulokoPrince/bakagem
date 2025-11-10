@@ -1,0 +1,364 @@
+{% extends 'base.html' %}
+
+{% block title %}Tableau de bord - Application Collaborative{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <div class="mb-8">
+        <h1 class="text-3xl font-bold text-gray-900">
+            {% if is_admin %}
+                Tableau de bord Administrateur
+            {% else %}
+                Tableau de bord
+            {% endif %}
+        </h1>
+        <p class="mt-2 text-gray-600">
+            {% if user.department %}
+                Département: {{ user.department.name }}
+            {% else %}
+                Bienvenue dans votre espace collaboratif
+            {% endif %}
+        </p>
+    </div>
+    
+    <!-- Stats Cards -->
+    {% if is_admin %}
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+            <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-200 hover:shadow-md transition-shadow">
+                <div class="flex items-center">
+                    <div class="flex-shrink-0">
+                        <div class="w-8 h-8 bg-blue-100 rounded-lg flex items-center justify-center">
+                            <i class="fas fa-users text-blue-600"></i>
+                        </div>
+                    </div>
+                    <div class="ml-4">
+                        <p class="text-sm font-medium text-gray-600">Utilisateurs</p>
+                        <p class="text-2xl font-bold text-gray-900">{{ total_users }}</p>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-200 hover:shadow-md transition-shadow">
+                <div class="flex items-center">
+                    <div class="flex-shrink-0">
+                        <div class="w-8 h-8 bg-green-100 rounded-lg flex items-center justify-center">
+                            <i class="fas fa-building text-green-600"></i>
+                        </div>
+                    </div>
+                    <div class="ml-4">
+                        <p class="text-sm font-medium text-gray-600">Départements</p>
+                        <p class="text-2xl font-bold text-gray-900">{{ total_departments }}</p>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-200 hover:shadow-md transition-shadow">
+                <div class="flex items-center">
+                    <div class="flex-shrink-0">
+                        <div class="w-8 h-8 bg-orange-100 rounded-lg flex items-center justify-center">
+                            <i class="fas fa-file-alt text-orange-600"></i>
+                        </div>
+                    </div>
+                    <div class="ml-4">
+                        <p class="text-sm font-medium text-gray-600">Documents</p>
+                        <p class="text-2xl font-bold text-gray-900">{{ total_documents }}</p>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-200 hover:shadow-md transition-shadow">
+                <div class="flex items-center">
+                    <div class="flex-shrink-0">
+                        <div class="w-8 h-8 bg-purple-100 rounded-lg flex items-center justify-center">
+                            <i class="fas fa-comments text-purple-600"></i>
+                        </div>
+                    </div>
+                    <div class="ml-4">
+                        <p class="text-sm font-medium text-gray-600">Messages</p>
+                        <p class="text-2xl font-bold text-gray-900">{{ total_messages|default:0 }}</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Admin Content -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+            <!-- Recent Documents -->
+            <div class="bg-white rounded-lg shadow-sm border border-gray-200">
+                <div class="px-6 py-4 border-b border-gray-200">
+                    <h2 class="text-lg font-semibold text-gray-900">Documents récents</h2>
+                </div>
+                <div class="p-6">
+                    {% if recent_documents %}
+                        <div class="space-y-4">
+                            {% for doc in recent_documents %}
+                                <div class="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                                    <div class="flex items-center">
+                                        <div class="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center mr-3">
+                                            <i class="fas fa-file-{{ doc.document_type }} text-blue-600"></i>
+                                        </div>
+                                        <div>
+                                            <p class="font-medium text-gray-900">{{ doc.title }}</p>
+                                            <p class="text-sm text-gray-500">{{ doc.author.get_full_name }} - {{ doc.created_at|date:"d/m/Y H:i" }}</p>
+                                        </div>
+                                    </div>
+                                    <span class="px-2 py-1 text-xs rounded-full {% if doc.status == 'sent' %}bg-blue-100 text-blue-800{% elif doc.status == 'validated' %}bg-green-100 text-green-800{% else %}bg-gray-100 text-gray-800{% endif %}">
+                                        {{ doc.get_status_display }}
+                                    </span>
+                                </div>
+                            {% endfor %}
+                        </div>
+                    {% else %}
+                        <p class="text-gray-500 text-center py-4">Aucun document récent</p>
+                    {% endif %}
+                </div>
+            </div>
+            
+            <!-- Departments -->
+            <div class="bg-white rounded-lg shadow-sm border border-gray-200">
+                <div class="px-6 py-4 border-b border-gray-200">
+                    <h2 class="text-lg font-semibold text-gray-900">Départements</h2>
+                </div>
+                <div class="p-6">
+                    {% if departments %}
+                        <div class="space-y-3">
+                            {% for dept in departments %}
+                                <div class="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                                    <div>
+                                        <p class="font-medium text-gray-900">{{ dept.name }}</p>
+                                        <p class="text-sm text-gray-500">{{ dept.user_count }} utilisateur{{ dept.user_count|pluralize }}</p>
+                                    </div>
+                                    <div class="w-8 h-8 bg-green-100 rounded-full flex items-center justify-center">
+                                        <span class="text-sm font-medium text-green-600">{{ dept.user_count }}</span>
+                                    </div>
+                                </div>
+                            {% endfor %}
+                        </div>
+                    {% else %}
+                        <p class="text-gray-500 text-center py-4">Aucun département</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    {% else %}
+        <!-- User Stats -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+            <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-200 hover:shadow-md transition-shadow">
+                <div class="flex items-center">
+                    <div class="flex-shrink-0">
+                        <div class="w-8 h-8 bg-blue-100 rounded-lg flex items-center justify-center">
+                            <i class="fas fa-file-alt text-blue-600"></i>
+                        </div>
+                    </div>
+                    <div class="ml-4">
+                        <p class="text-sm font-medium text-gray-600">Mes documents</p>
+                        <p class="text-2xl font-bold text-gray-900">{{ my_documents|length }}</p>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-200 hover:shadow-md transition-shadow">
+                <div class="flex items-center">
+                    <div class="flex-shrink-0">
+                        <div class="w-8 h-8 bg-green-100 rounded-lg flex items-center justify-center">
+                            <i class="fas fa-building text-green-600"></i>
+                        </div>
+                    </div>
+                    <div class="ml-4">
+                        <p class="text-sm font-medium text-gray-600">Documents département</p>
+                        <p class="text-2xl font-bold text-gray-900">{{ department_documents|length }}</p>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-200 hover:shadow-md transition-shadow">
+                <div class="flex items-center">
+                    <div class="flex-shrink-0">
+                        <div class="w-8 h-8 bg-orange-100 rounded-lg flex items-center justify-center">
+                            <i class="fas fa-envelope text-orange-600"></i>
+                        </div>
+                    </div>
+                    <div class="ml-4">
+                        <p class="text-sm font-medium text-gray-600">Messages non lus</p>
+                        <p class="text-2xl font-bold text-gray-900">{{ unread_messages }}</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- User Content -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+            <!-- My Documents -->
+            <div class="bg-white rounded-lg shadow-sm border border-gray-200">
+                <div class="px-6 py-4 border-b border-gray-200 flex items-center justify-between">
+                    <h2 class="text-lg font-semibold text-gray-900">Mes documents récents</h2>
+                    <a href="{% url 'documents' %}" class="text-sm text-blue-600 hover:text-blue-700">Voir tout</a>
+                </div>
+                <div class="p-6">
+                    {% if my_documents %}
+                        <div class="space-y-4">
+                            {% for doc in my_documents %}
+                                <div class="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                                    <div class="flex items-center">
+                                        <div class="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center mr-3">
+                                            <i class="fas fa-file-{{ doc.document_type }} text-blue-600"></i>
+                                        </div>
+                                        <div>
+                                            <p class="font-medium text-gray-900">{{ doc.title }}</p>
+                                            <p class="text-sm text-gray-500">{{ doc.created_at|date:"d/m/Y H:i" }}</p>
+                                        </div>
+                                    </div>
+                                    <span class="px-2 py-1 text-xs rounded-full {% if doc.status == 'sent' %}bg-blue-100 text-blue-800{% elif doc.status == 'validated' %}bg-green-100 text-green-800{% else %}bg-gray-100 text-gray-800{% endif %}">
+                                        {{ doc.get_status_display }}
+                                    </span>
+                                </div>
+                            {% endfor %}
+                        </div>
+                    {% else %}
+                        <div class="text-center py-8">
+                            <i class="fas fa-file-alt text-gray-300 text-4xl mb-4"></i>
+                            <p class="text-gray-500">Aucun document créé</p>
+                            <button onclick="createNewDocument()" class="mt-3 inline-flex items-center px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 transition-colors">
+                                <i class="fas fa-plus mr-2"></i>
+                                Créer un document
+                            </button>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+            
+            <!-- Quick Actions -->
+            <div class="bg-white rounded-lg shadow-sm border border-gray-200">
+                <div class="px-6 py-4 border-b border-gray-200">
+                    <h2 class="text-lg font-semibold text-gray-900">Actions rapides</h2>
+                </div>
+                <div class="p-6">
+                    <div class="space-y-4">
+                        <button onclick="createNewDocument()" class="w-full flex items-center p-4 bg-blue-50 hover:bg-blue-100 rounded-lg transition-colors group">
+                            <div class="w-10 h-10 bg-blue-600 rounded-lg flex items-center justify-center mr-4 group-hover:bg-blue-700 transition-colors">
+                                <i class="fas fa-plus text-white"></i>
+                            </div>
+                            <div class="text-left">
+                                <p class="font-medium text-gray-900">Nouveau document</p>
+                                <p class="text-sm text-gray-600">Créer un formulaire Excel ou Word</p>
+                            </div>
+                        </button>
+                        
+                        <a href="{% url 'messaging' %}" class="w-full flex items-center p-4 bg-green-50 hover:bg-green-100 rounded-lg transition-colors group">
+                            <div class="w-10 h-10 bg-green-600 rounded-lg flex items-center justify-center mr-4 group-hover:bg-green-700 transition-colors">
+                                <i class="fas fa-comments text-white"></i>
+                            </div>
+                            <div class="text-left">
+                                <p class="font-medium text-gray-900">Messagerie</p>
+                                <p class="text-sm text-gray-600">Communiquer avec vos collègues</p>
+                            </div>
+                        </a>
+                        
+                        <a href="{% url 'documents' %}" class="w-full flex items-center p-4 bg-orange-50 hover:bg-orange-100 rounded-lg transition-colors group">
+                            <div class="w-10 h-10 bg-orange-600 rounded-lg flex items-center justify-center mr-4 group-hover:bg-orange-700 transition-colors">
+                                <i class="fas fa-folder-open text-white"></i>
+                            </div>
+                            <div class="text-left">
+                                <p class="font-medium text-gray-900">Parcourir documents</p>
+                                <p class="text-sm text-gray-600">Voir tous vos documents</p>
+                            </div>
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    {% endif %}
+</div>
+
+<!-- Modal pour créer un document -->
+<div id="createDocumentModal" class="fixed inset-0 bg-gray-600 bg-opacity-50 hidden z-50" x-data="{ show: false }" x-show="show">
+    <div class="flex items-center justify-center min-h-screen p-4">
+        <div class="bg-white rounded-lg shadow-xl max-w-md w-full p-6" @click.away="show = false">
+            <div class="mb-4">
+                <h3 class="text-lg font-semibold text-gray-900">Créer un nouveau document</h3>
+            </div>
+            
+            <form id="createDocumentForm">
+                <div class="space-y-4">
+                    <div>
+                        <label for="doc_title" class="block text-sm font-medium text-gray-700">Titre</label>
+                        <input type="text" id="doc_title" required 
+                               class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500">
+                    </div>
+                    
+                    <div>
+                        <label for="doc_type" class="block text-sm font-medium text-gray-700">Type</label>
+                        <select id="doc_type" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500">
+                            <option value="excel">Excel</option>
+                            <option value="word">Word</option>
+                            <option value="pdf">PDF</option>
+                        </select>
+                    </div>
+                    
+                    <div>
+                        <label for="doc_description" class="block text-sm font-medium text-gray-700">Description</label>
+                        <textarea id="doc_description" rows="3"
+                                class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500"></textarea>
+                    </div>
+                </div>
+                
+                <div class="mt-6 flex space-x-3">
+                    <button type="button" onclick="closeCreateDocumentModal()" 
+                            class="flex-1 bg-gray-300 text-gray-700 px-4 py-2 rounded-md hover:bg-gray-400 transition-colors">
+                        Annuler
+                    </button>
+                    <button type="submit" 
+                            class="flex-1 bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700 transition-colors">
+                        Créer
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function createNewDocument() {
+    document.getElementById('createDocumentModal').classList.remove('hidden');
+}
+
+function closeCreateDocumentModal() {
+    document.getElementById('createDocumentModal').classList.add('hidden');
+}
+
+document.getElementById('createDocumentForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+    
+    const formData = {
+        title: document.getElementById('doc_title').value,
+        document_type: document.getElementById('doc_type').value,
+        description: document.getElementById('doc_description').value
+    };
+    
+    fetch('/api/create-document/', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
+        },
+        body: JSON.stringify(formData)
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            alert('Document créé avec succès!');
+            closeCreateDocumentModal();
+            location.reload();
+        } else {
+            alert('Erreur: ' + data.error);
+        }
+    })
+    .catch(error => {
+        console.error('Erreur:', error);
+        alert('Une erreur est survenue');
+    });
+});
+</script>
+{% endblock %}
